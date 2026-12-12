@@ -110,11 +110,31 @@ var_dump($tgl_akhir);
 die();*/
 
 $total_laba = array_sum($jumlah);
-$queryx=mysqli_query($GLOBALS["___mysqli_ston"], "SELECT id_trkasir, kd_trkasir,id_carabayar, SUM(ttl_trkasir)as ttlskrg1                                                              
+$queryx=mysqli_query($GLOBALS["___mysqli_ston"], "SELECT id_trkasir, kd_trkasir,id_carabayar, SUM(ttl_trkasir)as ttlskrg1
                                         FROM trkasir WHERE tgl_trkasir between '$tgl_awal' and '$tgl_akhir'");
 $rx=mysqli_fetch_array($queryx);
 $ttlskrg = $rx['ttlskrg1'];
 $ttlskrg2 = format_rupiah($ttlskrg);
+
+// Laba transaksi sinkronisasi bulanan (kd_trkasir MINUS-/PLUS- dengan shift kosong/0) tercampur
+// dengan laba transaksi penjualan asli (shift 1/pagi dan 2/sore). Dipisah per shift di sini supaya
+// laba transaksi nyata tidak tertutupi oleh penyesuaian stok opname.
+$tgl_awal_esc = mysqli_real_escape_string($GLOBALS["___mysqli_ston"], $tgl_awal);
+$tgl_akhir_esc = mysqli_real_escape_string($GLOBALS["___mysqli_ston"], $tgl_akhir);
+
+$queryLabaShift = mysqli_query($GLOBALS["___mysqli_ston"], "SELECT
+    SUM(CASE WHEN trkasir.shift = 1 THEN (trkasir_detail.hrgjual_dtrkasir - barang.hrgsat_barang) * trkasir_detail.qty_dtrkasir ELSE 0 END) AS laba_pagi,
+    SUM(CASE WHEN trkasir.shift = 2 THEN (trkasir_detail.hrgjual_dtrkasir - barang.hrgsat_barang) * trkasir_detail.qty_dtrkasir ELSE 0 END) AS laba_sore,
+    SUM(CASE WHEN trkasir.shift IS NULL OR trkasir.shift NOT IN (1,2) THEN (trkasir_detail.hrgjual_dtrkasir - barang.hrgsat_barang) * trkasir_detail.qty_dtrkasir ELSE 0 END) AS laba_lainnya
+    FROM trkasir_detail
+    JOIN trkasir ON trkasir_detail.kd_trkasir = trkasir.kd_trkasir
+    JOIN barang ON trkasir_detail.kd_barang = barang.kd_barang
+    WHERE trkasir.tgl_trkasir BETWEEN '$tgl_awal_esc' AND '$tgl_akhir_esc'");
+$rLabaShift = mysqli_fetch_array($queryLabaShift);
+$laba_pagi = $rLabaShift['laba_pagi'] ? $rLabaShift['laba_pagi'] : 0;
+$laba_sore = $rLabaShift['laba_sore'] ? $rLabaShift['laba_sore'] : 0;
+$laba_lainnya = $rLabaShift['laba_lainnya'] ? $rLabaShift['laba_lainnya'] : 0;
+$grand_total_laba = $laba_pagi + $laba_sore + $laba_lainnya;
 /*$koneksi = $GLOBALS["___mysqli_ston"];
 $query = "SELECT
 SUM(a.hrgttl_dtrkasir) as gttl
@@ -131,9 +151,21 @@ $pdf->SetFont('Arial','B',9);
 $pdf->Cell(18, 0.7, 'TOTAL', 1, 0, 'C');
 $pdf->Cell(4, 0.7, $ttlskrg2, 1, 0, 'C');
 
-$pdf->Cell(3, 0.7,format_rupiah($total_laba) , 1, 0, 'R');
+$pdf->Cell(3, 0.7,format_rupiah($total_laba) , 1, 1, 'R');
 
-
+$pdf->Ln(0.3);
+$pdf->SetFont('Arial','B',9);
+$pdf->Cell(25.5, 0.6, 'RINGKASAN LABA PER SHIFT', 0, 1, 'L');
+$pdf->SetFont('Arial','',9);
+$pdf->Cell(18, 0.6, 'Total Laba Shift Pagi', 1, 0, 'L');
+$pdf->Cell(7.5, 0.6, format_rupiah($laba_pagi), 1, 1, 'R');
+$pdf->Cell(18, 0.6, 'Total Laba Shift Sore', 1, 0, 'L');
+$pdf->Cell(7.5, 0.6, format_rupiah($laba_sore), 1, 1, 'R');
+$pdf->Cell(18, 0.6, 'Total Laba Transaksi Lainnya (Sinkronisasi)', 1, 0, 'L');
+$pdf->Cell(7.5, 0.6, format_rupiah($laba_lainnya), 1, 1, 'R');
+$pdf->SetFont('Arial','B',9);
+$pdf->Cell(18, 0.7, 'GRAND TOTAL LABA', 1, 0, 'L');
+$pdf->Cell(7.5, 0.7, format_rupiah($grand_total_laba), 1, 1, 'R');
 
 $pdf->Output("Laporan_data_barang.pdf","I");
 
