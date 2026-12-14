@@ -41,13 +41,13 @@ color: white;
 						
 						    $kd_trkasir = $_POST['kd_trkasir'];
 							//AMBIL DATA UNTUK FOOTER
-							$dfoot=mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * FROM trkasir 
-							join carabayar on trkasir.id_carabayar = carabayar.id_carabayar
+							$dfoot=mysqli_query($GLOBALS["___mysqli_ston"], "SELECT * FROM trkasir
+							left join carabayar on trkasir.id_carabayar = carabayar.id_carabayar
 							WHERE trkasir.kd_trkasir='$kd_trkasir'");
 							$rf=mysqli_fetch_array($dfoot);
-		/**					$id_carabayar = $rf['id_carabayar'];
-							$nm_carabayar = $rf['nm_carabayar'];
-							$dp_bayar = format_rupiah($rf['dp_bayar']); **/
+							$id_carabayar = $rf['id_carabayar'] ?? '';
+							$nm_carabayar = $rf['nm_carabayar'] ?? '';
+							$dp_bayar = format_rupiah($rf['dp_bayar'] ?? 0);
 							$diskon = 0 ;
 							   
 							$sumprice=mysqli_query($GLOBALS["___mysqli_ston"], "SELECT kd_trkasir, SUM(hrgttl_dtrkasir) as grandnya FROM trkasir_detail 
@@ -138,7 +138,7 @@ color: white;
 								<div class='text-right'>
 									<label class='col-sm-6 control-label'>JUMLAH BAYAR</label>        		
 									 <div class='col-sm-6'>
-										<input type='text' name='dp_bayar' id='dp_bayar' value='' class='form-control'  style='font-size: 18px; color: #000000; font-weight: bold; text-align: right;' autocomplete='off'>
+										<input type='text' name='dp_bayar' id='dp_bayar' value='" . ($stt_aksi == "input_trkasir" ? "" : $dp_bayar) . "' class='form-control'  style='font-size: 18px; color: #000000; font-weight: bold; text-align: right;' autocomplete='off'>
 									 </div>
 								</div>
 								
